@@ -1,0 +1,14 @@
+[Unit]
+Description=Claude Code Router — model routing proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/node %h/.claude-proxy/server.mjs
+Environment=MINIMAX_API_KEY=your-key-here
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

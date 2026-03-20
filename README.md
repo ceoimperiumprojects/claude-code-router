@@ -50,18 +50,26 @@ That's it. Now inside Claude Code:
 | `/model sonnet` | `api.anthropic.com` | Your OAuth token (passthrough) |
 | `/model haiku` | `api.minimax.io/anthropic` | MiniMax API key |
 
-## Persistent Install
+## Install (systemd — runs forever)
 
-Don't want to start the router manually every time? Run the install script:
+The install script sets up a **systemd user service** that starts on login, restarts on crash, and survives terminal closures.
 
 ```bash
 chmod +x install.sh
 ./install.sh
 ```
 
-This does two things:
+This does three things:
 1. Copies `server.mjs` to `~/.claude-proxy/`
-2. Adds an auto-start block to your `.bashrc` that launches the router on terminal open
+2. Installs and enables a systemd user service (`claude-code-router.service`)
+3. Adds `export ANTHROPIC_BASE_URL` to your `.bashrc`
+
+After install, manage with:
+```bash
+systemctl --user status claude-code-router    # check status
+systemctl --user restart claude-code-router   # restart
+journalctl --user -u claude-code-router -f    # tail logs
+```
 
 ## Why Not LiteLLM?
 
@@ -105,11 +113,17 @@ This happens when you switch between MiniMax and Anthropic **within the same con
 
 **Fix:** Run `/clear` in Claude Code before switching models.
 
+### `ConnectionRefused` / `Unable to connect to API`
+
+The router process died. This happens if you ran it manually with `node server.mjs &` and the parent shell closed.
+
+**Fix:** Use the systemd install (`./install.sh`) — it auto-restarts the router on crash and starts it on login. Or restart manually: `systemctl --user restart claude-code-router`
+
 ### `ZlibError`
 
-If you see this, the proxy might not be running or you're hitting Anthropic directly with a stale `ANTHROPIC_BASE_URL`.
+Node.js `fetch()` auto-decompresses responses but keeps the `content-encoding` header, so the client tries to decompress again.
 
-**Fix:** Check `curl http://localhost:4000/health` — if it fails, restart the router.
+**Fix:** Make sure you're running the latest `server.mjs` — it strips encoding headers. If you still see this, pull the latest version and restart.
 
 ### `MINIMAX_API_KEY env var is required`
 
